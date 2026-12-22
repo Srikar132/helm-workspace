@@ -8,24 +8,19 @@ import { useCanvasMode } from "@/components/canvas/canvas-mode-context";
 import { WidgetChromeProvider } from "@/components/canvas/widget-chrome-context";
 import { resolveWidgetChrome, widgetChromeClassName, widgetPhase } from "@/lib/canvas/widget-interaction";
 import { isResizable, resizeLimits } from "@/lib/canvas/widget-sizing";
-import { BoardWidget } from "@/components/canvas/board-widget";
 import { BookmarkWidget } from "@/components/canvas/bookmark-widget";
 import { CodeWidget } from "@/components/canvas/code-widget";
 import { DrawWidget } from "@/components/canvas/draw-widget";
 import { GalleryWidget } from "@/components/canvas/gallery-widget";
-import { MailSummaryWidget } from "@/components/canvas/mail-summary-widget";
 import { MediaWidget } from "@/components/canvas/media-widget";
 import { ProjectDocWidget } from "@/components/canvas/project-doc-widget";
-import type { BoardColumn } from "@/lib/worklog";
 import type { DocProjectSummary } from "@/lib/actions/docs";
 import type { GalleryPreview } from "@/lib/actions/galleries";
-import type { GmailStatus } from "@/lib/actions/gmail";
-import type { GmailMessageSummary } from "@/lib/gmail";
 import type { Landmark } from "@/lib/actions/landmarks";
 import { LandmarkWidget } from "./landmark-widget";
 
 // Tiptap + its extensions (table, task-list, etc.) is the heaviest single
-// widget dependency and, unlike board/mail-summary, genuinely optional —
+// widget dependency and genuinely optional —
 // not every canvas has a note on it. Split out rather than paying for it
 // on every canvas open regardless of whether a note widget exists.
 const MarkdownWidget = dynamic(() => import("@/components/canvas/markdown-widget").then((m) => m.MarkdownWidget), {
@@ -43,10 +38,7 @@ export type WidgetNodeData = {
   textEditing?: boolean;
   widgetType: string;
   widgetData?: Record<string, unknown>;
-  /** Only populated for type "board". */
-  columns?: BoardColumn[];
-  /** Populated for "project-doc"/"gallery" (the MANAGE/OPEN GALLERY link) and
-   *  for "board", which needs it to scope its query key to this workspace. */
+  /** Populated for "project-doc"/"gallery" (the MANAGE/OPEN GALLERY link). */
   slug?: string;
   /** Server-prefetched — batched once for every project-doc card on the
    *  canvas rather than each one fetching its own on mount. */
@@ -54,9 +46,6 @@ export type WidgetNodeData = {
   /** Server-prefetched — batched once for every gallery card on the canvas,
    *  same precedent as initialSummary above. */
   initialPreview?: GalleryPreview;
-  /** Server-prefetched — only populated for type "mail-summary". */
-  initialGmailStatus?: GmailStatus;
-  initialGmailMessages?: GmailMessageSummary[];
   /** Only populated for type "landmarks". */
   initialLandmark?: Landmark;
 };
@@ -68,8 +57,6 @@ export type WidgetNodeData = {
 // original "uploading" snapshot forever).
 function renderWidgetBody(id: string, data: WidgetNodeData): React.ReactNode {
   switch (data.widgetType) {
-    case "board":
-      return <BoardWidget slug={data.slug ?? ""} columns={data.columns ?? []} canWrite={data.canWrite} />;
     case "bookmark":
       return <BookmarkWidget id={id} canWrite={data.canWrite} widgetData={data.widgetData} />;
     case "code":
@@ -88,13 +75,6 @@ function renderWidgetBody(id: string, data: WidgetNodeData): React.ReactNode {
         />
       );
     }
-    case "mail-summary":
-      return (
-        <MailSummaryWidget
-          initialStatus={data.initialGmailStatus}
-          initialMessages={data.initialGmailMessages}
-        />
-      );
     case "markdown":
       return <MarkdownWidget id={id} initialContent={data.widgetData} canWrite={data.canWrite} slug={data.slug} />;
     case "media":

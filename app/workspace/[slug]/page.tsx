@@ -4,12 +4,10 @@ import { after } from "next/server";
 import { auth } from "@/lib/better-auth";
 import { canComment, canModerateComments, canWriteWidgets } from "@/lib/permissions";
 import { WorkspaceDashboard } from "@/components/workspace-dashboard";
-import { getBoardData } from "@/lib/worklog";
 import { rememberLastWorkspace, requireViewerContext } from "@/lib/workspace";
 import { getMyWidgetLayout } from "@/lib/actions/widgets";
 import { getDocProjectsByIds } from "@/lib/actions/docs";
 import { getGalleryPreviewsByIds } from "@/lib/actions/galleries";
-import { getGmailStatus, getTodayMessages } from "@/lib/actions/gmail";
 import { getLandmarksByIds, getDefaultLandmark } from "@/lib/actions/landmarks";
 import { listCommentThreadsAction } from "@/lib/actions/comments";
 
@@ -47,17 +45,11 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
 
   after(() => rememberLastWorkspace(viewer.userId, viewer.organizationId));
 
-  // Wave 1: independent of each other. No `date` — the board is a single
-  // unified view across all dates, not scoped to today.
-  const [{ columns }, initialLayout] = await Promise.all([
-    getBoardData(viewer.organizationId, {}),
-    getMyWidgetLayout(),
-  ]);
+  const initialLayout = await getMyWidgetLayout();
 
   // Every project-doc/gallery widget on the canvas used to fetch its own
   // summary client-side on mount — N cards, N round-trips, every single
-  // load. Batch them all here instead, in parallel with the Gmail status
-  // check.
+  // load. Batch them all here instead.
   const projectDocIds = initialLayout
     .filter((item) => item.type === "project-doc")
     .map((item) => (item.data as { docProjectId?: unknown } | undefined)?.docProjectId)
@@ -78,33 +70,23 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
     initialProjectSummaries,
     initialGalleryPreviews,
     initialLandmarks,
-    initialGmailStatus,
     initialDefaultLandmark,
     initialCommentThreads,
   ] = await Promise.all([
     getDocProjectsByIds(projectDocIds),
     getGalleryPreviewsByIds(galleryIds),
     getLandmarksByIds(initialLandmarksIds),
-    getGmailStatus(),
     getDefaultLandmark(),
     listCommentThreadsAction(),
   ]);
 
-  // Only known once we have the status above, so this can't join wave 2.
-  const initialGmailMessages = initialGmailStatus.connected
-    ? (await getTodayMessages()).messages
-    : undefined;
-
   return (
     <WorkspaceDashboard
       slug={slug}
-      columns={columns}
       canWrite={canWriteWidgets(viewer.role)}
       initialLayout={initialLayout}
       initialProjectSummaries={initialProjectSummaries}
       initialGalleryPreviews={initialGalleryPreviews}
-      initialGmailStatus={initialGmailStatus}
-      initialGmailMessages={initialGmailMessages}
       initialLandmarks={initialLandmarks}
       initialDefaultLandmark={initialDefaultLandmark}
       comments={{

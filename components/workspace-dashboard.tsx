@@ -2,12 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { CanvasChrome } from "@/components/canvas/canvas-chrome";
-import type { BoardColumn } from "@/lib/worklog";
 import type { WidgetLayoutItem } from "@/lib/db";
 import type { DocProjectSummary } from "@/lib/actions/docs";
 import type { GalleryPreview } from "@/lib/actions/galleries";
-import type { GmailStatus } from "@/lib/actions/gmail";
-import type { GmailMessageSummary } from "@/lib/gmail";
 import { Landmark } from "@/lib/actions/landmarks";
 import type { CanvasCommentsConfig } from "@/components/canvas/comments/canvas-comments-context";
 // react-flow + dnd-kit + every widget component (Tiptap included, via
@@ -22,13 +19,10 @@ const CanvasShell = dynamic(() => import("@/components/canvas/canvas-shell").the
 
 interface WorkspaceDashboardProps {
   slug: string;
-  columns: BoardColumn[];
   canWrite: boolean;
   initialLayout: WidgetLayoutItem[];
   initialProjectSummaries: Record<string, DocProjectSummary>;
   initialGalleryPreviews: Record<string, GalleryPreview>;
-  initialGmailStatus: GmailStatus;
-  initialGmailMessages?: GmailMessageSummary[];
   initialLandmarks: Record<string, Landmark>;
   /** The workspace's HOME landmark — the canvas opens centered on it. */
   initialDefaultLandmark?: Landmark | null;
@@ -43,13 +37,10 @@ interface WorkspaceDashboardProps {
 // cross-workspace bleed.
 export function WorkspaceDashboard({
   slug,
-  columns,
   canWrite,
   initialLayout,
   initialProjectSummaries,
   initialGalleryPreviews,
-  initialGmailStatus,
-  initialGmailMessages,
   initialLandmarks,
   initialDefaultLandmark,
   comments,
@@ -59,12 +50,9 @@ export function WorkspaceDashboard({
       <CanvasShell
         slug={slug}
         initialLayout={initialLayout}
-        columns={columns}
         canWrite={canWrite}
         initialProjectSummaries={initialProjectSummaries}
         initialGalleryPreviews={initialGalleryPreviews}
-        initialGmailStatus={initialGmailStatus}
-        initialGmailMessages={initialGmailMessages}
         initialLandmarks={initialLandmarks}
         initialDefaultLandmark={initialDefaultLandmark}
         comments={comments}
