@@ -46,8 +46,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            // Prefetched/shared data (doc projects, gallery previews, gmail
-            // status, workspace members) is refreshed by our own writes via
+            // Prefetched/shared data (doc projects, gallery previews,
+            // workspace members) is refreshed by our own writes via
             // explicit invalidateQueries calls, not by polling — a long
             // staleTime here just avoids redundant refetches for data we
             // already know is current.
@@ -81,18 +81,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
           // Mutations should never "resume" from a stale reload — only
           // queries (read caches) get persisted.
           shouldDehydrateMutation: () => false,
-          // "board" used to be naturally cache-busted by a `date` key that
-          // changed every day; now that the board shows all dates unscoped,
-          // that key is static, so a persisted-but-stale board query would
-          // otherwise shadow fresh SSR data on the next reload indefinitely.
           // "notifications" is per-user under a static key (see
           // lib/query-keys.ts) — persisting it would leak across accounts.
           // Comment threads are live shared state; a persisted copy would
           // flash pins deleted or resolved since.
           shouldDehydrateQuery: (query) =>
             query.state.status === "success" &&
-            query.queryKey[0] !== "gmailMessages" &&
-            query.queryKey[0] !== "board" &&
             query.queryKey[0] !== notificationKeys.all[0] &&
             query.queryKey[0] !== "commentThreads" &&
             query.queryKey[0] !== "commentThread" &&

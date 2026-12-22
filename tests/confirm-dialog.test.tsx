@@ -8,7 +8,10 @@ import { ConfirmProvider, useConfirm, type ConfirmOptions } from "@/components/u
 
 type Ask = (options: ConfirmOptions) => Promise<boolean>;
 const handle: { ask: Ask | null } = { ask: null };
-const ask: Ask = (options) => handle.ask(options);
+const ask: Ask = (options) => {
+  if (!handle.ask) throw new Error("Probe has not mounted");
+  return handle.ask(options);
+};
 
 function Probe() {
   const confirm = useConfirm();

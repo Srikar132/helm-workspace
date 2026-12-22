@@ -13,12 +13,10 @@ import {
 import { KNOWN_WIDGET_TYPES, buildNode, type WidgetNodeContext } from "@/components/canvas/widget-registry";
 
 const CTX: WidgetNodeContext = {
-  columns: [],
   canWrite: true,
   slug: "desk",
   initialProjectSummaries: {},
   initialGalleryPreviews: {},
-  initialGmailStatus: { connected: false },
 };
 
 describe("sizing table", () => {
@@ -62,8 +60,6 @@ describe("resizable vs fixed", () => {
     expect(isResizable("gallery")).toBe(false);
     expect(isResizable("landmark")).toBe(false);
     expect(isResizable("code")).toBe(false);
-    expect(isResizable("board")).toBe(false);
-    expect(isResizable("mail-summary")).toBe(false);
   });
 });
 
@@ -97,7 +93,7 @@ describe("buildNode", () => {
   const build = (type: string, height?: number) =>
     buildNode({ id: `${type}-1`, type, x: 0, y: 0, width: 340, height }, CTX);
 
-  it.each(["markdown", "project-doc", "bookmark", "gallery", "code", "media", "board"])(
+  it.each(["markdown", "project-doc", "bookmark", "gallery", "code", "media"])(
     "%s node is exactly its stored size, with no content-driven floor",
     (type) => {
       const node = build(type, 222);

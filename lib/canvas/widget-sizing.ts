@@ -44,10 +44,6 @@ const FALLBACK_SPEC: SizeSpec = {
 /** Draft forms are laid out to fit these sizes, so the form is fully visible
  *  the moment a widget is dropped. */
 export const WIDGET_SIZES: Record<string, SizeSpec> = {
-  // Pinned cards that own an internal scroll area.
-  board: { default: { width: 1180, height: 660 }, ...FIXED_LIMITS },
-  "mail-summary": { default: { width: 340, height: 420 }, ...FIXED_LIMITS },
-
   markdown: { default: { width: 340, height: 240 }, min: { width: 160, height: 100 }, max: MAX_RESIZE, resizable: true },
   media: { default: { width: 360, height: 280 }, min: { width: 120, height: 90 }, max: MAX_RESIZE, resizable: true },
   // The draft/edit form is ~460px tall; the saved card is a compact summary.
