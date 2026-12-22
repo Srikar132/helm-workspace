@@ -7,9 +7,8 @@ import { getEntryById, softDeleteEntry } from "@/lib/worklog";
 const paramsSchema = z.object({ id: z.string().uuid() });
 
 /**
- * Session-gated, same-origin (like /api/sections and /api/entries/move) —
- * this is the board UI's own lazy full-entry fetch for the detail dialog,
- * not the API-key-gated /api/entries route meant for external/MCP clients.
+ * Session-gated, same-origin (like /api/entries/move) — this is the board
+ * UI's own lazy full-entry fetch for the detail dialog.
  */
 export async function GET(
   request: Request,

@@ -22,14 +22,12 @@ export const metadata: Metadata = {
     template: "%s · Helm",
   },
   description:
-    "Your daily progress desk, for individuals and teams — controlled by you and your AI over MCP.",
+    "Your daily progress desk, for individuals and teams: a workspace canvas, task board, docs and galleries.",
   keywords: [
     "worklog",
     "daily log",
     "productivity",
     "team workspace",
-    "MCP",
-    "AI agent",
     "standup",
   ],
   authors: [{ name: "Helm" }],
@@ -53,7 +51,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     title: "Helm — Daily progress desk",
-    description: "Your daily progress desk, for individuals and teams — controlled by you and your AI over MCP.",
+    description: "Your daily progress desk, for individuals and teams: a workspace canvas, task board, docs and galleries.",
     siteName: "Helm",
   },
   twitter: {

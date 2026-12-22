@@ -1,11 +1,8 @@
 # Helm
 
-Your daily progress desk — for individuals and teams, controlled by you and your AI over MCP.
+Your daily progress desk — for individuals and teams.
 
-One Next.js app that's both:
-
-1. An **MCP server** (`/api/mcp`) so Claude (or any MCP client) can log or query work mid-conversation, scoped to your workspace via a per-user API key.
-2. A **dashboard** (`/`) to browse, organize, and manage entries by hand.
+One Next.js app: each workspace opens on an infinite canvas of widgets (task board, notes, bookmarks, media, galleries, project docs, mail summary, code editor, drawing), with per-workspace docs, galleries and files.
 
 Multi-tenant: sign in with Google or GitHub, create a workspace, invite teammates (view-only for now — write roles are on the roadmap). Auth and organizations are powered by [better-auth](https://better-auth.com).
 
@@ -39,21 +36,6 @@ npm run dev
 | `npm run db:generate`  | Generate a Drizzle migration from schema |
 | `npm run db:migrate`   | Apply pending migrations                 |
 | `npm run db:studio`    | Drizzle Studio                           |
-
-## Connecting an MCP client
-
-Generate a personal API key from **Settings → API keys** in the app, then:
-
-```json
-{
-  "helm": {
-    "url": "https://<your-deployment>.vercel.app/api/mcp",
-    "headers": { "Authorization": "Bearer <your-api-key>" }
-  }
-}
-```
-
-Every MCP call acts as you, scoped to your active workspace.
 
 ## Deploying
 
