@@ -185,7 +185,6 @@ These are recorded because they cost real debugging time.
 - **Use the official `@tiptap/markdown`, not `tiptap-markdown`.** The community package overrides `setContent`/`insertContentAt` to parse markdown implicitly (the second with `inline: true`), which double-parses pre-parsed content and flattens block nodes.
 - **Document-level canvas listeners must check the event target.** The paste hook is bound to `document`, so anything editable inside a widget would otherwise handle the paste twice — guard on `defaultPrevented` plus an editable-target test.
 - **`useMutation` returns a new object every render.** Destructure `mutate` (referentially stable); listing the whole mutation in a dependency array produces an endless effect → setState → render loop.
-- **Google omits the refresh token** when re-authorizing an existing grant without `accessType: "offline"` and an explicit consent prompt. One account in this database is already in that state: scope granted, no refresh token, dead access token.
 - **`after()` is best-effort, not delivery.** Anything that must happen (a Cloudinary destroy, an invitation) needs a durable row or a resend path behind it.
 - **Env keys are documented in `.env.example`**, which is the canonical list — add a key there in the same change that introduces it. Local values live in `.env.local` (that is what `drizzle.config.ts` and `vitest.config.ts` load), and the dev server runs on port 3001.
 
