@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CopyInviteLinkButton } from "@/components/invitations/copy-invite-link-button";
 import { InviteEmailField } from "@/components/settings/invite-email-field";
 import { SettingsCard } from "@/components/settings/settings-shell";
-import { CommentAvatar } from "@/components/canvas/comments/comment-avatar";
+import { CommentAvatar } from "@/components/ui/comment-avatar";
 import {
   cancelInvitationAction,
   getWorkspaceMembersData,

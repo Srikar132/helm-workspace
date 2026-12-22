@@ -53,16 +53,29 @@ export const entries = pgTable(
   ],
 );
 
+/** A widget as the grid sees it: its place in the order, its size in whole
+ *  grid cells, and whether it is tucked into the dock. */
 export type WidgetLayoutItem = {
+  id: string;
+  type: string;
+  /** Order in the grid, ascending. */
+  position: number;
+  colSpan: number;
+  rowSpan: number;
+  hidden: boolean;
+  /** Widget-specific persisted state — e.g. a markdown note's Tiptap content. */
+  data?: Record<string, unknown>;
+};
+
+/** What the legacy canvas stored. Only the superseded `widgetLayouts` JSONB
+ *  still holds this shape. */
+export type LegacyCanvasWidget = {
   id: string;
   type: string;
   x: number;
   y: number;
   width: number;
-  /** Omitted for a widget that sizes to its own content (e.g. a fresh
-   *  markdown note) until the user explicitly drags a resize handle. */
   height?: number;
-  /** Widget-specific persisted state — e.g. a markdown note's Tiptap content. */
   data?: Record<string, unknown>;
 };
 
@@ -79,7 +92,7 @@ export const widgetLayouts = pgTable(
     organizationId: text("organization_id")
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    layout: jsonb("layout").notNull().$type<WidgetLayoutItem[]>().default([]),
+    layout: jsonb("layout").notNull().$type<LegacyCanvasWidget[]>().default([]),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [
@@ -107,12 +120,17 @@ export const widgets = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     type: text("type").notNull(),
-    x: integer("x").notNull(),
-    y: integer("y").notNull(),
-    width: integer("width").notNull(),
-    // Always written now (the stored size IS the size — lib/canvas/widget-sizing.ts).
-    // Null only on rows from before that; they read back as the type's settled size.
+    // Legacy canvas coordinates. The grid layout does not read or write them;
+    // they stay (written as 0) so the old data survives for a rollback.
+    x: integer("x").notNull().default(0),
+    y: integer("y").notNull().default(0),
+    width: integer("width").notNull().default(0),
     height: integer("height"),
+    // Grid layout: order, size in whole cells, and dock state.
+    position: integer("position").notNull().default(0),
+    colSpan: integer("col_span").notNull().default(1),
+    rowSpan: integer("row_span").notNull().default(1),
+    hidden: boolean("hidden").notNull().default(false),
     data: jsonb("data").$type<Record<string, unknown>>(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

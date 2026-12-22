@@ -2,38 +2,42 @@
 
 import { after } from "next/server";
 import { z } from "zod";
-import { and, count, eq } from "drizzle-orm";
-import { db, landmarks, widgets, type WidgetLayoutItem } from "@/lib/db";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db, widgets, type WidgetLayoutItem } from "@/lib/db";
 import { enqueueCloudinaryCleanup, runCleanupJobs } from "@/lib/cloudinary-cleanup";
 import { requireViewerContext } from "@/lib/workspace";
-import { mergeWithDefaults } from "@/components/canvas/widget-registry";
+import { knownWidgetsOnly, KNOWN_WIDGET_TYPES } from "@/components/canvas/widget-registry";
 import { canWriteWidgets } from "@/lib/permissions";
 import { checkDragRateLimit, checkRateLimit } from "@/lib/rate-limit";
 import { extractMentionIds } from "@/lib/mentions";
 import { notifyNewMentions, widgetHref } from "@/lib/notifications";
-import { ABSOLUTE_MAX_SIZE, ABSOLUTE_MIN_SIZE, clampSize, defaultSize, storedSize } from "@/lib/canvas/widget-sizing";
+import { MAX_SPAN, clampSpan, defaultSpan, nextPosition, storedSpan } from "@/lib/grid/widget-grid";
 
 const MAX_WIDGETS_PER_WORKSPACE = 64;
 
 const idSchema = z.string().min(1);
-const layoutItemSchema = z.object({
+
+const createSchema = z.object({
   id: idSchema,
   type: z.string().min(1),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().min(ABSOLUTE_MIN_SIZE).max(ABSOLUTE_MAX_SIZE),
-  // Optional only for older clients; the server fills in the type's default.
-  height: z.number().min(ABSOLUTE_MIN_SIZE).max(ABSOLUTE_MAX_SIZE).optional(),
   data: z.record(z.string(), z.unknown()).optional(),
 });
 
-function rowToItem(row: { id: string; type: string; x: number; y: number; width: number; height: number | null; data: unknown }): WidgetLayoutItem {
+function rowToItem(row: {
+  id: string;
+  type: string;
+  position: number;
+  colSpan: number;
+  rowSpan: number;
+  hidden: boolean;
+  data: unknown;
+}): WidgetLayoutItem {
   return {
     id: row.id,
     type: row.type,
-    x: row.x,
-    y: row.y,
-    ...storedSize(row.type, row.width, row.height),
+    position: row.position,
+    hidden: row.hidden,
+    ...storedSpan(row.type, row.colSpan, row.rowSpan),
     data: (row.data as Record<string, unknown> | null) ?? undefined,
   };
 }
@@ -45,63 +49,36 @@ function rowToItem(row: { id: string; type: string; x: number; y: number; width:
  *  Reporting it lets the caller retry and, failing that, surface it. */
 const MISSING_WIDGET_ERROR = "That widget no longer exists — reload to get back in sync.";
 
-/** The canvas belongs to the WORKSPACE, not to whoever created each widget:
+/** The grid belongs to the WORKSPACE, not to whoever created each widget:
  *  galleries and doc projects were already org-scoped, and a member who can see
- *  the workspace should see the same desk as everyone else in it. Scoping these
- *  writes by userId instead used to double as the permission check — now that
- *  it doesn't, every mutation below checks `canWriteWidgets` explicitly. A
- *  stray id from another org simply matches zero rows. */
+ *  the workspace should see the same grid as everyone else in it. Every mutation
+ *  below checks `canWriteWidgets` explicitly. A stray id from another org
+ *  simply matches zero rows. */
 function widgetWhere(id: string, organizationId: string) {
   return and(eq(widgets.id, id), eq(widgets.organizationId, organizationId));
 }
 
 const READ_ONLY_ERROR = "You have view-only access to this workspace.";
 
-/** Reads this user's widgets and, the first time any pinned default (board,
- *  mail-summary) is missing, inserts it — once inserted
- *  it behaves like any other widget from then on. Replaces the old
- *  "merge defaults into the in-memory array and let the next full-array
- *  save persist them" approach, which no longer exists now that saves are
- *  per-widget. */
+/** This workspace's widgets in grid order, hidden ones included (the dock
+ *  needs them). Types that no longer exist are filtered out. */
 export async function getMyWidgetLayout(): Promise<WidgetLayoutItem[]> {
   const viewer = await requireViewerContext();
 
   const rows = await db
     .select()
     .from(widgets)
-    .where(eq(widgets.organizationId, viewer.organizationId));
+    .where(eq(widgets.organizationId, viewer.organizationId))
+    .orderBy(asc(widgets.position), asc(widgets.id));
 
-  // No dedupe pass: the unique index is (id, organization_id) as of migration
-  // 0013, so the database guarantees one row per widget per workspace.
-  const existing = rows.map(rowToItem);
-  const merged = mergeWithDefaults(existing);
-  const existingIds = new Set(existing.map((item) => item.id));
-  const missing = merged.filter((item) => !existingIds.has(item.id));
-
-  if (missing.length > 0) {
-    await db.insert(widgets).values(
-      missing.map((item) => ({
-        id: item.id,
-        organizationId: viewer.organizationId,
-        userId: viewer.userId,
-        type: item.type,
-        x: item.x,
-        y: item.y,
-        width: item.width,
-        height: item.height,
-        data: item.data ?? null,
-      })),
-    );
-  }
-
-  return merged;
+  return knownWidgetsOnly(rows.map(rowToItem));
 }
 
 /** One widget by id, scoped to the viewer's workspace.
  *
  *  The code editor opens in its own browser window, so it loads server-side from
- *  the route rather than inheriting anything from the canvas — a window opened
- *  directly by URL has no canvas to inherit from. Returns undefined for an id
+ *  the route rather than inheriting anything from the grid — a window opened
+ *  directly by URL has no grid to inherit from. Returns undefined for an id
  *  from another workspace, which the route turns into a 404. */
 export async function getWidgetById(id: string): Promise<WidgetLayoutItem | undefined> {
   const parsedId = idSchema.safeParse(id);
@@ -117,76 +94,85 @@ export async function getWidgetById(id: string): Promise<WidgetLayoutItem | unde
   return row ? rowToItem(row) : undefined;
 }
 
-export async function createWidgetAction(item: WidgetLayoutItem): Promise<{ error?: string }> {
-  const parsed = layoutItemSchema.safeParse(item);
+export async function createWidgetAction(input: z.infer<typeof createSchema>): Promise<{ error?: string }> {
+  const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { error: "Invalid widget." };
+  if (!KNOWN_WIDGET_TYPES.has(parsed.data.type)) return { error: "Unknown widget type." };
 
   const viewer = await requireViewerContext();
   if (!canWriteWidgets(viewer.role)) return { error: READ_ONLY_ERROR };
   const rateLimit = await checkRateLimit(`create-widget:${viewer.userId}`);
   if (!rateLimit.success) return { error: rateLimit.error };
 
-  const [{ value: existingCount }] = await db
-    .select({ value: count() })
+  const existing = await db
+    .select({ position: widgets.position })
     .from(widgets)
     .where(eq(widgets.organizationId, viewer.organizationId));
-  if (existingCount >= MAX_WIDGETS_PER_WORKSPACE) {
+  if (existing.length >= MAX_WIDGETS_PER_WORKSPACE) {
     return { error: "This workspace has reached its widget limit." };
   }
 
-  const size = clampSize(parsed.data.type, {
-    width: parsed.data.width,
-    height: parsed.data.height ?? defaultSize(parsed.data.type).height,
-  });
+  // Size and place are decided here, from the type — the client only says what
+  // it wants to add.
+  const span = defaultSpan(parsed.data.type);
   await db.insert(widgets).values({
     id: parsed.data.id,
     organizationId: viewer.organizationId,
     userId: viewer.userId,
     type: parsed.data.type,
-    x: parsed.data.x,
-    y: parsed.data.y,
-    width: size.width,
-    height: size.height,
+    position: nextPosition(existing.map((row) => row.position)),
+    colSpan: span.colSpan,
+    rowSpan: span.rowSpan,
+    hidden: false,
     data: parsed.data.data ?? null,
   });
 
   return {};
 }
 
-const positionSchema = z.object({ id: idSchema, x: z.number(), y: z.number() });
+const orderSchema = z.object({
+  ids: z.array(idSchema).min(1).max(MAX_WIDGETS_PER_WORKSPACE),
+});
 
-export async function updateWidgetPositionAction(input: z.infer<typeof positionSchema>): Promise<{ error?: string }> {
-  const parsed = positionSchema.safeParse(input);
-  if (!parsed.success) return { error: "Invalid position." };
+/** Persists a new grid order: the ids, first to last. One statement, so a
+ *  reorder is never half-applied; ids that are not in this workspace match
+ *  nothing and change nothing. Idempotent — sending the same order twice is a
+ *  no-op. */
+export async function reorderWidgetsAction(input: z.infer<typeof orderSchema>): Promise<{ error?: string }> {
+  const parsed = orderSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid order." };
 
   const viewer = await requireViewerContext();
   if (!canWriteWidgets(viewer.role)) return { error: READ_ONLY_ERROR };
-  const rateLimit = await checkDragRateLimit(`update-widget-position:${viewer.userId}`);
+  const rateLimit = await checkDragRateLimit(`reorder-widgets:${viewer.userId}`);
   if (!rateLimit.success) return { error: rateLimit.error };
 
-  const updated = await db
+  const ids = [...new Set(parsed.data.ids)];
+  const cases = ids.map((id, index) => sql`WHEN ${id} THEN ${index}`);
+  await db
     .update(widgets)
-    .set({ x: parsed.data.x, y: parsed.data.y, updatedAt: new Date() })
-    .where(widgetWhere(parsed.data.id, viewer.organizationId))
-    .returning({ id: widgets.id });
-  if (updated.length === 0) return { error: MISSING_WIDGET_ERROR };
+    .set({
+      position: sql`(CASE ${widgets.id} ${sql.join(cases, sql` `)} END)::int`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(widgets.organizationId, viewer.organizationId), inArray(widgets.id, ids)));
 
   return {};
 }
 
-const sizeSchema = z.object({
+const spanSchema = z.object({
   id: idSchema,
-  width: z.number().min(ABSOLUTE_MIN_SIZE).max(ABSOLUTE_MAX_SIZE),
-  height: z.number().min(ABSOLUTE_MIN_SIZE).max(ABSOLUTE_MAX_SIZE),
+  colSpan: z.number().int().min(1).max(MAX_SPAN),
+  rowSpan: z.number().int().min(1).max(MAX_SPAN),
 });
 
-export async function updateWidgetSizeAction(input: z.infer<typeof sizeSchema>): Promise<{ error?: string }> {
-  const parsed = sizeSchema.safeParse(input);
+export async function updateWidgetSpanAction(input: z.infer<typeof spanSchema>): Promise<{ error?: string }> {
+  const parsed = spanSchema.safeParse(input);
   if (!parsed.success) return { error: "Invalid size." };
 
   const viewer = await requireViewerContext();
   if (!canWriteWidgets(viewer.role)) return { error: READ_ONLY_ERROR };
-  const rateLimit = await checkDragRateLimit(`update-widget-size:${viewer.userId}`);
+  const rateLimit = await checkDragRateLimit(`update-widget-span:${viewer.userId}`);
   if (!rateLimit.success) return { error: rateLimit.error };
 
   // The type decides the limits, and it comes from the row (scoped to this
@@ -198,10 +184,10 @@ export async function updateWidgetSizeAction(input: z.infer<typeof sizeSchema>):
     .limit(1);
   if (!row) return { error: MISSING_WIDGET_ERROR };
 
-  const size = clampSize(row.type, { width: parsed.data.width, height: parsed.data.height });
+  const span = clampSpan(row.type, { colSpan: parsed.data.colSpan, rowSpan: parsed.data.rowSpan });
   const updated = await db
     .update(widgets)
-    .set({ width: size.width, height: size.height, updatedAt: new Date() })
+    .set({ colSpan: span.colSpan, rowSpan: span.rowSpan, updatedAt: new Date() })
     .where(widgetWhere(parsed.data.id, viewer.organizationId))
     .returning({ id: widgets.id });
   if (updated.length === 0) return { error: MISSING_WIDGET_ERROR };
@@ -276,18 +262,6 @@ export async function deleteWidgetAction(id: string): Promise<{ error?: string }
   if (!existing) return { error: MISSING_WIDGET_ERROR };
 
   await db.delete(widgets).where(widgetWhere(parsedId.data, viewer.organizationId));
-
-  // A landmark widget owns its landmarks row — deleting the pin deletes the
-  // named place with it (and frees its slug for reuse).
-  const landmarkId =
-    existing.type === "landmark"
-      ? (existing.data as { landmarkId?: unknown } | null)?.landmarkId
-      : undefined;
-  if (typeof landmarkId === "string") {
-    await db
-      .delete(landmarks)
-      .where(and(eq(landmarks.id, landmarkId), eq(landmarks.organizationId, viewer.organizationId)));
-  }
 
   // A widget that owns an uploaded asset (a document today; anything else that
   // uploads later) records its Cloudinary public id in its own data. Deleting

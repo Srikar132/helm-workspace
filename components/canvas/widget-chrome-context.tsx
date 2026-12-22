@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 
 type WidgetChromeValue = {
   /** True while this widget is in the `editing` phase — double-clicked into
-   *  text editing (see lib/canvas/widget-interaction.ts). */
+   *  text editing (focused into a note). */
   editing: boolean;
   /** Viewport coords of the double-click/tap that entered editing, or null.
    *  That gesture arrives while the editor is still read-only, so it leaves no

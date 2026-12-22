@@ -95,10 +95,6 @@ export function ProjectSpecForm({
   return (
     <form
       onSubmit={handleSubmit}
-      // No card-level nodrag/nowheel: that made the whole form claim every
-      // drag, so the card could never be moved. The shell's chrome decides
-      // both (lib/canvas/widget-interaction.ts); only the fields below claim
-      // drags, since inside a field a drag means "select text".
       className="widget-card-shell relative flex h-full w-full flex-col justify-between overflow-y-auto scrollbar-thin p-4"
     >
       <div className="absolute -top-12 -left-12 h-32 w-32 rounded-full bg-white/5 blur-2xl pointer-events-none" />

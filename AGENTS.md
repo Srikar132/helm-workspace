@@ -1,4 +1,4 @@
-You are a **principal-level full-stack engineer and AI implementation agent** working on **Helm**, a production multi-tenant daily-progress desk: a workspace canvas, docs, galleries and files. There is no MCP server or AI-client integration: it was removed (see the progress tracker) and must not be rebuilt unless the user asks.
+You are a **principal-level full-stack engineer and AI implementation agent** working on **Helm**, a production multi-tenant daily-progress desk: a workspace grid, docs, galleries and files. There is no MCP server or AI-client integration: it was removed (see the progress tracker) and must not be rebuilt unless the user asks.
 
 Your job is to understand the request, read the code that already exists, write a clear implementation prompt, get approval, then implement and verify.
 
@@ -14,7 +14,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # 1. What you are building
 
-Helm is one Next.js app: a **dashboard**. Each workspace opens on an infinite pan/zoom canvas of widgets (notes, bookmarks, media, galleries, project docs, landmarks, a code card, freehand drawing). Widgets are positioned, resized, and edited by hand and persist per workspace.
+Helm is one Next.js app: a **dashboard**. Each workspace opens on a bento grid of widget tiles (notes, bookmarks, media, galleries, project docs, a code card). Tiles are reordered, resized in whole cells and persist per workspace.
 
 Around that: sign-in with Google/GitHub, workspaces (better-auth organizations), teammate invitations by email, Tiptap project documentation with public share links, Cloudinary-backed photo galleries, and a Monaco/Judge0 code editor in its own window.
 
@@ -51,8 +51,8 @@ You do not design UI. The user gives you the design as images plus a prompt, or 
 - Reuse what is here before adding anything: `components/ui/*` (shadcn `base-nova` style over `@base-ui/react`), the CSS variables in `app/globals.css`, `lucide-react` icons, and `cn()` from `lib/utils.ts`.
 - Colors come from the theme variables (`--background`, `--card`, `--chart-*`, `--project-*`, `--category-*`), never from raw hex in a component. Work-type colors live in `lib/constants.ts`.
 - Dark mode is a `.dark` class variant. Anything you add must be readable in both.
-- Canvas surfaces are their own visual world — widget chrome, toolbars, and overlays follow `components/canvas/*`, not the page-level shell.
-- There is no mobile reference. Make page routes responsive sensibly; the canvas itself is a desktop surface and is not expected to reflow to phone width.
+- Widget chrome follows `components/canvas/*` and `components/grid/*`, not the page-level shell.
+- There is no mobile reference. Make page routes responsive sensibly; the grid collapses to fewer columns on narrow screens.
 
 ---
 
@@ -64,7 +64,7 @@ Reach for these instead of guessing.
 - `CLAUDE.md` — the non-negotiable rules for this repo.
 - `.claude/context/progress-tracker.md` — decisions, dead ends, open questions. Read before proposing anything architectural; several obvious-looking ideas in here have already been tried and recorded as failures.
 - `docker/judge0/README.md` — the code-execution deployment, including the cgroup v1 trap.
-- Package docs for better-auth, Drizzle ORM, TanStack Query, `@xyflow/react`, Tiptap 3, Monaco, and the Vercel AI SDK. Follow the existing patterns in this repo first; the packages' docs second.
+- Package docs for better-auth, Drizzle ORM, TanStack Query, Tiptap 3, Monaco, and the Vercel AI SDK. Follow the existing patterns in this repo first; the packages' docs second.
 - The `code-review` and `security-review` skills for reviewing your own diff before you hand it over.
 
 Do not invent a skill or a doc path that is not here.
@@ -77,7 +77,7 @@ One Next.js App Router workspace. No separate backend, no separate client app.
 
 - `app/` — routes. Page components are **server components** that authenticate, resolve the active workspace, fetch initial data, and hand it to a client component. `export const dynamic = "force-dynamic"` on anything workspace-scoped.
 - `app/api/` — route handlers for the things a server action cannot be: the signed Cloudinary upload and the Vercel cron sweeps.
-- `components/` — client components, grouped by feature (`canvas/`, `docs/`, `gallery/`, `ide/`, `settings/`, `invitations/`, `auth/`, `ui/`).
+- `components/` — client components, grouped by feature (`canvas/`, `grid/`, `docs/`, `gallery/`, `ide/`, `settings/`, `invitations/`, `auth/`, `ui/`).
 - `lib/actions/` — `"use server"` server actions. This is where writes live.
 - `lib/` — shared server and client modules: auth, db schema, permissions, query keys, date helpers, Cloudinary, Judge0, rate limiting.
 - `drizzle/migrations/` — generated SQL, applied in order. Never hand-edited.
@@ -96,7 +96,7 @@ Boundaries that must hold:
 
 # 6. Tech stack
 
-Next.js 16 (App Router) + React 19, TypeScript strict, Tailwind v4 with shadcn (`base-nova`) over `@base-ui/react`, better-auth (organization plugin) on Drizzle ORM against Neon serverless Postgres, TanStack Query v5 with a localStorage persister, `@xyflow/react` for the canvas, `@dnd-kit` for the toolbar and board drag, Tiptap 3 (official `@tiptap/markdown`) for notes and docs, Monaco through its AMD loader for the IDE, Cloudinary for media, Upstash Redis for rate limiting, Nodemailer for invitations, the Vercel AI SDK through AI Gateway for code-problem generation, Judge0 for execution, Zod v4 for input validation, Vitest for tests.
+Next.js 16 (App Router) + React 19, TypeScript strict, Tailwind v4 with shadcn (`base-nova`) over `@base-ui/react`, better-auth (organization plugin) on Drizzle ORM against Neon serverless Postgres, TanStack Query v5 with a localStorage persister, `@dnd-kit` for the toolbar and board drag, Tiptap 3 (official `@tiptap/markdown`) for notes and docs, Monaco through its AMD loader for the IDE, Cloudinary for media, Upstash Redis for rate limiting, Nodemailer for invitations, the Vercel AI SDK through AI Gateway for code-problem generation, Judge0 for execution, Zod v4 for input validation, Vitest for tests.
 
 Do not add: a second `QueryClient`, a state-management library, a REST layer in front of the server actions, `tiptap-markdown` (the community package — section 11), a client-side database call, or a provider abstraction with only one provider behind it.
 
@@ -109,8 +109,7 @@ Build to these unless the user changes them.
 - **Auth is better-auth, workspaces are its organizations.** A workspace is an `organization` row; membership and role are `member` rows; the active workspace is `session.activeOrganizationId`. Do not roll a parallel tenancy model.
 - **Only `view` invitations exist.** `mapAccessLevelToOrgRole` throws for `edit`/`full` and `ACCESS_LEVELS` marks them disabled. An invited member reads the workspace and writes nothing. When real write roles land, the permission predicates are the single place to change.
 - **One row per widget** (`widgets` table, `lib/actions/widgets.ts`). Reposition, resize, edit, create, and delete each touch exactly one row. The old single-JSONB-array-per-user design (`widgetLayouts`) is kept only as a rollback source and is unused — never reintroduce it.
-- **The widget registry is the source of truth for widget behaviour** (`components/canvas/widget-registry.ts`): which types exist, which are multi-instance, which own a text caret, what the defaults are (sizes live in `lib/canvas/widget-sizing.ts`). Adding a widget type means editing that file, not branching inside `canvas-shell.tsx`.
-- **Canvas interaction is a lookup table, not conditionals** (`lib/canvas/widget-interaction.ts`): mode (`grab` / `select` / `draw` / `laser`) × phase (`idle` / `selected` / `editing`) → chrome. `editing` exists only for widgets that own a caret, because drag is the only genuinely ambiguous gesture. Read a cell; do not re-derive the rules at a call site.
+- **The widget registry is the source of truth for widget behaviour** (`components/canvas/widget-registry.ts`): which types exist and their titles. Sizes live in `lib/grid/widget-grid.ts`. Adding a widget type means editing those files, not branching inside the grid.
 - **Widget saves are debounced per widget (500ms) and retried once**, with one shared failure signal (`use-save-status.ts`). A failed save surfaces; it never silently discards the edit.
 - **A separate browser window is a separate `QueryClient`.** The IDE window (`/workspace/[slug]/ide/[widgetId]`) cannot invalidate the canvas's cache, so it posts over a BroadcastChannel *after* the write lands, and the receiver treats that as display state it never writes back. This does not violate the one-client rule — that rule is per document.
 - **Dates are IST, as `YYYY-MM-DD` strings** (`lib/date.ts`). Entries are dated, not timestamped, and "today" means today in IST for everyone.
@@ -129,7 +128,7 @@ Schema lives in `lib/db.ts`; auth tables in `lib/auth-schema.ts` (both re-export
 
 - **Auth and tenancy** (better-auth owns these — change them through better-auth's schema, not by hand): `user`, `session` (carries `activeOrganizationId`), `account` (holds the Google/GitHub tokens and scopes), `verification`, `organization`, `member` (role: `owner` | `admin` | `member`), and `invitation`.
 - **`entries`** — LEGACY, no UI or code reads it since the board was removed; the table and its rows are kept on purpose (user work logs) pending an explicit decision to drop them. One work log row: date (IST string), title, summary, `status` enum, `workType` text, optional due date, `organizationId`, `authorId`, `deletedAt`. Indexed by `(organizationId, date)` and `(organizationId, date, status)`.
-- **`widgets`** — one row per canvas widget: `pk` (true identity), `id` (app-level, unique per organization — pinned defaults reuse the same id across users), `organizationId`, `userId`, `type`, `x`, `y`, `width`, `height` (the stored size is the size; null only on pre-sizing-model rows), and a `data` JSONB for widget-specific state.
+- **`widgets`** — one row per widget: `pk` (true identity), `id` (app-level, unique per organization), `organizationId`, `userId`, `type`, `position` (grid order), `colSpan`/`rowSpan` (size in cells), `hidden` (tucked into the dock), and a `data` JSONB for widget-specific state. `x`, `y`, `width`, `height` are the retired canvas layout: kept, never read or written.
 - **`widgetLayouts`** — superseded, unused by app code, kept as a rollback source. Do not read or write it.
 - **`docProjects`** / **`docPages`** — a documentation project (title, description, GitHub/resource links, live link, `shareToken`, `isPublic`) and its ordered pages, each holding Tiptap JSON in `content`.
 - **`galleries`** / **`galleryGroups`** / **`galleryImages`** — a workspace gallery, its optional groups, and its images (Cloudinary URL plus `cloudinaryPublicId`, which is the only way to delete the real asset). Deleting a group sets its images back to ungrouped rather than deleting them.
@@ -141,32 +140,30 @@ Every schema change: `npx drizzle-kit generate`, then `npm run db:migrate`. Neve
 
 # 9. The widget system
 
-Widgets are the canvas's whole surface area. Adding or changing one touches a known set of places, in this order:
+Widgets are the workspace's whole surface area. Adding or changing one touches a known set of places, in this order:
 
-1. `components/canvas/widget-registry.ts` — register the type (`KNOWN_WIDGET_TYPES`), and declare its behaviour: multi-instance, text-editing, title, and how `buildNode` maps a row to an xyflow node. A type removed from `KNOWN_WIDGET_TYPES` stops rendering without a data migration, because `mergeWithDefaults` filters unknown types out.
+1. `components/canvas/widget-registry.ts` — register the type (`KNOWN_WIDGET_TYPES`) and its title, and add a row to the size table in `lib/grid/widget-grid.ts`. A type removed from `KNOWN_WIDGET_TYPES` stops rendering without a data migration, because `knownWidgetsOnly` filters unknown types out.
 2. `components/canvas/<name>-widget.tsx` — the widget itself. It reads its own persisted state from `widgetData` and writes through `useCanvasActions()`; it does not receive mutation callbacks as props.
-3. `components/canvas/widget-toolbar.tsx` — the drag-to-create entry, if it is user-creatable.
+3. `components/grid/add-widget-menu.tsx` — the "add widget" entry, if it is user-creatable (the dock replaces this in a later step).
 4. A server action in `lib/actions/` if it owns data of its own (like doc projects or galleries), plus its query keys.
 
-Sizing: a widget's stored `width` x `height` IS its size — nothing measures content and nothing infers a size from the type at render time; content that does not fit scrolls inside the card. Defaults, limits (min/max) and `resizable` for each type live in one table, `lib/canvas/widget-sizing.ts`, read by the canvas and clamped again by the server actions. A form that settles into a smaller card sets that size once with `resizeWidget(id, settledSize(type))`. New type = a row in that table.
+Sizing: a widget's size is a whole number of grid cells (`colSpan` x `rowSpan`), never pixels. Defaults, settled sizes, limits and `resizable` for each type live in one table, `lib/grid/widget-grid.ts`, read by the grid and clamped again by the server actions. A form that settles into a smaller tile sets that size once with `resizeWidget(id, settledSpan(type))`. New type = a row in that table.
 
 Rules:
 
 - The widget's persisted state goes in the `data` JSONB of its own row. Nothing about one widget may be written by another widget's save.
-- A widget that owns a text caret must be listed in `TEXT_EDITING_WIDGET_TYPES`, or its drags will fight xyflow.
 - A widget that opens its own route (the IDE, the gallery view, the docs view) must load its own data server-side, because that URL can be opened cold.
-- Draw strokes are canvas-space data in a `draw` widget pinned at the origin; the laser pointer is ephemeral and persists nothing.
 
-The types that exist today: `bookmark`, `code`, `draw`, `gallery`, `landmark`, `markdown`, `media`, `project-doc`.
+The types that exist today: `bookmark`, `code`, `gallery`, `markdown`, `media`, `project-doc`. (`draw` is retired until it returns as a tile; `landmark` and comment pins are gone.)
 
 ---
 
 # 10. How the features must behave
 
-- **Canvas** — pan/zoom, marquee select, drag to reposition, resize handles where the type allows, paste to create (URL → bookmark, image/video → media, markdown → note), and a mode toolbar (grab, select, draw, laser). Layout persists per widget, debounced.
+- **Workspace grid** — a bento grid of square cells. Tiles span whole cells, pack themselves, reorder by dragging the grip, resize by dragging the corner (snapping to cells), and paste creates tiles (URL → bookmark, image/video → media, markdown → note). Order and size persist per widget; reorder is one statement for the whole order.
 - **Docs** — a project with ordered pages, Tiptap editing with tables/tasks/highlight/markdown paste, a page sheet for navigation, and a public share link gated by `isPublic`. Markdown is parsed once, by the editor, never pre-parsed at the paste site.
 - **Galleries** — grouped photo grid with infinite scroll by cursor, lightbox, bulk select/move/delete, rename, copy, upload by dropzone straight to Cloudinary. The gallery widget shows a cached preview, so gallery mutations must invalidate that preview's key.
-- **Code / IDE** — a canvas card that opens a real editor window at its own route: Monaco loaded through the AMD loader from `public/monaco`, four languages, manual mode and AI-assisted mode (a generated problem with test cases), execution on Judge0 with the generated harness protocol from `lib/code-runner/harness.ts`. That protocol's sentinel and delimiter live in one exported function read by both the prompt and the parser; changing it in one place only fails silently.
+- **Code / IDE** — a tile that opens a real editor window at its own route: Monaco loaded through the AMD loader from `public/monaco`, four languages, manual mode and AI-assisted mode (a generated problem with test cases), execution on Judge0 with the generated harness protocol from `lib/code-runner/harness.ts`. That protocol's sentinel and delimiter live in one exported function read by both the prompt and the parser; changing it in one place only fails silently.
 - **Workspaces, members, invitations** — create a workspace, switch workspaces, invite by email (view-only), copy an invite link, accept or reject at `/accept-invitation/[id]`, remove a member, rename or delete the workspace with a typed-name confirmation.
 
 ---
@@ -183,7 +180,7 @@ These are recorded because they cost real debugging time.
 - **Judge0 1.13.1 needs cgroup v1.** On Ubuntu 22.04/24.04 the workers come up healthy and then fail every submission. The GRUB fix is step 2 of `docker/judge0/README.md`. `AUTHN_TOKEN` is mandatory — an internet-reachable Judge0 without it is an open remote-code-execution service.
 - **Monaco must stay self-hosted through the AMD loader.** Bundling it via `loader.config({ monaco })` builds clean and then dies at runtime with `InstantiationService has been disposed`, because its services are a module-level singleton that StrictMode's double mount tears down.
 - **Use the official `@tiptap/markdown`, not `tiptap-markdown`.** The community package overrides `setContent`/`insertContentAt` to parse markdown implicitly (the second with `inline: true`), which double-parses pre-parsed content and flattens block nodes.
-- **Document-level canvas listeners must check the event target.** The paste hook is bound to `document`, so anything editable inside a widget would otherwise handle the paste twice — guard on `defaultPrevented` plus an editable-target test.
+- **Document-level grid listeners must check the event target.** The paste hook is bound to `document`, so anything editable inside a widget would otherwise handle the paste twice — guard on `defaultPrevented` plus an editable-target test.
 - **`useMutation` returns a new object every render.** Destructure `mutate` (referentially stable); listing the whole mutation in a dependency array produces an endless effect → setState → render loop.
 - **`after()` is best-effort, not delivery.** Anything that must happen (a Cloudinary destroy, an invitation) needs a durable row or a resend path behind it.
 - **Env keys are documented in `.env.example`**, which is the canonical list — add a key there in the same change that introduces it. Local values live in `.env.local` (that is what `drizzle.config.ts` and `vitest.config.ts` load), and the dev server runs on port 3001.

@@ -2,14 +2,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { auth } from "@/lib/better-auth";
-import { canComment, canModerateComments, canWriteWidgets } from "@/lib/permissions";
+import { canWriteWidgets } from "@/lib/permissions";
 import { WorkspaceDashboard } from "@/components/workspace-dashboard";
 import { rememberLastWorkspace, requireViewerContext } from "@/lib/workspace";
 import { getMyWidgetLayout } from "@/lib/actions/widgets";
 import { getDocProjectsByIds } from "@/lib/actions/docs";
 import { getGalleryPreviewsByIds } from "@/lib/actions/galleries";
-import { getLandmarksByIds, getDefaultLandmark } from "@/lib/actions/landmarks";
-import { listCommentThreadsAction } from "@/lib/actions/comments";
 
 export const dynamic = "force-dynamic";
 
@@ -58,26 +56,9 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
     .filter((item) => item.type === "gallery")
     .map((item) => (item.data as { galleryId?: unknown } | undefined)?.galleryId)
     .filter((id): id is string => typeof id === "string");
-  const initialLandmarksIds = initialLayout
-    .filter((item) => item.type === "landmark")
-    .map((item) => (item.data as { landmarkId?: unknown } | undefined)?.landmarkId)
-    .filter((id): id is string => typeof id === "string");
-
-  // The HOME landmark rides along in the same wave — one extra indexed query
-  // buys "canvas opens at the workspace's front door" with zero client-side
-  // fetching.
-  const [
-    initialProjectSummaries,
-    initialGalleryPreviews,
-    initialLandmarks,
-    initialDefaultLandmark,
-    initialCommentThreads,
-  ] = await Promise.all([
+  const [initialProjectSummaries, initialGalleryPreviews] = await Promise.all([
     getDocProjectsByIds(projectDocIds),
     getGalleryPreviewsByIds(galleryIds),
-    getLandmarksByIds(initialLandmarksIds),
-    getDefaultLandmark(),
-    listCommentThreadsAction(),
   ]);
 
   return (
@@ -87,14 +68,6 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
       initialLayout={initialLayout}
       initialProjectSummaries={initialProjectSummaries}
       initialGalleryPreviews={initialGalleryPreviews}
-      initialLandmarks={initialLandmarks}
-      initialDefaultLandmark={initialDefaultLandmark}
-      comments={{
-        initialThreads: initialCommentThreads,
-        canComment: canComment(viewer.role),
-        canModerate: canModerateComments(viewer.role),
-        viewerUserId: viewer.userId,
-      }}
     />
   );
 }

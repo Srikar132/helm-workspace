@@ -1,5 +1,6 @@
 "use client";
 
+import { spanForAspect } from "@/lib/grid/widget-grid";
 import { AlertCircle, Copy, Download, ImageDown, Maximize2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context";
@@ -27,19 +28,6 @@ type MediaData =
   | { status: "ready"; url: string; resourceType: "image" | "video" }
   | { status: "error"; message: string };
 
-const MAX_MEDIA_DIMENSION = 420;
-const MIN_MEDIA_DIMENSION = 120;
-
-/** Scales the source dimensions to fit the node inside a sane size range,
- *  preserving aspect ratio either way — down if the long edge is too big,
- *  up if the short edge is too small. */
-function fitToAspect(width: number, height: number): { width: number; height: number } {
-  const shrink = Math.min(MAX_MEDIA_DIMENSION / Math.max(width, height), 1);
-  const grow = Math.max(MIN_MEDIA_DIMENSION / Math.min(width, height), 1);
-  const scale = shrink < 1 ? shrink : grow;
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
-}
-
 function readMediaData(data: Record<string, unknown> | undefined): MediaData {
   if (data?.status === "ready" && typeof data.url === "string") {
     return { status: "ready", url: data.url, resourceType: data.resourceType === "video" ? "video" : "image" };
@@ -65,7 +53,7 @@ export function MediaWidget({ id, data, canWrite }: MediaWidgetProps) {
         clearPendingFile(id);
         updateWidgetData(id, { status: "ready", url: result.url, resourceType: result.resourceType });
         if (result.width && result.height) {
-          resizeWidget(id, fitToAspect(result.width, result.height));
+          resizeWidget(id, spanForAspect(result.width, result.height));
         }
       })
       .catch((err: Error) => {

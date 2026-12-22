@@ -17,7 +17,7 @@ import { unwrapAction } from "@/lib/query-utils";
 import { notifyError } from "@/lib/toast";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ProjectSpecForm, specDraftFrom } from "@/components/canvas/project-spec-form";
-import { settledSize } from "@/lib/canvas/widget-sizing";
+import { settledSpan } from "@/lib/grid/widget-grid";
 import { ProjectDocCardBody } from "@/components/canvas/project-doc-card-body";
 
 interface ProjectDocWidgetProps {
@@ -45,7 +45,7 @@ function DraftProjectForm({ id, canWrite }: { id: string; canWrite: boolean }) {
       updateWidgetData(id, { docProjectId: res.id });
       // The form needed room; the saved card is a compact summary. Set once,
       // after which the size is the user's.
-      resizeWidget(id, settledSize("project-doc"));
+      resizeWidget(id, settledSpan("project-doc"));
     },
     onError: (err) => setError(err.message),
   });
