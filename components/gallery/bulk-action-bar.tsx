@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { downloadItem } from "@/components/gallery/image-actions";
 import { useGalleryImageMutations } from "@/components/gallery/use-gallery-image-mutations";
 import { toastManager } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { GalleryGroupRow, GalleryImageRow } from "@/lib/actions/galleries";
 
 interface BulkActionBarProps {
@@ -20,6 +21,7 @@ interface BulkActionBarProps {
 export function BulkActionBar({ selectedIds, items, groups, onClear, onDone }: BulkActionBarProps) {
   const ids = [...selectedIds];
   const { bulkDelete, bulkMove } = useGalleryImageMutations(onDone);
+  const confirm = useConfirm();
 
   function handleDownload() {
     const selected = items.filter((item) => selectedIds.has(item.id));
@@ -35,8 +37,12 @@ export function BulkActionBar({ selectedIds, items, groups, onClear, onDone }: B
     });
   }
 
-  function handleDelete() {
-    if (!window.confirm(`Delete ${ids.length} file${ids.length > 1 ? "s" : ""}? This can't be undone.`)) return;
+  async function handleDelete() {
+    const ok = await confirm({
+      title: `Delete ${ids.length} file${ids.length > 1 ? "s" : ""}?`,
+      description: "This can't be undone.",
+    });
+    if (!ok) return;
     bulkDelete.mutate(ids, { onSuccess: onClear });
   }
 

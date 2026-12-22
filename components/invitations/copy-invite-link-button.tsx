@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toastManager } from "@/lib/toast";
 
 /**
  * The invitation link, copyable straight from the pending list.
@@ -28,9 +29,9 @@ export function CopyInviteLinkButton({ invitationId }: { invitationId: string })
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
-      // Clipboard access can be denied (insecure context, permissions) — a
-      // prompt still lets the user copy by hand rather than silently failing.
-      window.prompt("Copy this invitation link:", url);
+      // Clipboard access can be denied (insecure context, permissions) — show
+      // the link in the toast so it can still be copied by hand.
+      toastManager.add({ type: "error", title: "Couldn't copy automatically", description: url });
     }
   }
 
