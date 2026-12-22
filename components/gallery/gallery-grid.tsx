@@ -32,6 +32,7 @@ import {
 import type { PendingUpload } from "@/components/gallery/use-gallery-upload";
 import { useGalleryImageMutations } from "@/components/gallery/use-gallery-image-mutations";
 import { copyImage, copyLink, downloadItem } from "@/components/gallery/image-actions";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { GalleryGroupRow, GalleryImageRow } from "@/lib/actions/galleries";
 import { galleryThumbnailUrl, documentLabel, formatFileSize } from "@/lib/gallery-file";
 
@@ -195,6 +196,8 @@ function GalleryTile({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(item.name ?? "");
+  const cancelRename = useRef(false);
+  const confirm = useConfirm();
   // A PDF's page-1 thumbnail is a Cloudinary transform that can fail on its
   // own (delivery disabled, a PDF it refuses to rasterise) — falling back to
   // the file-type card is the difference between a tile and a broken image.
@@ -255,9 +258,9 @@ function GalleryTile({
       ) : (
         <div
           onClick={handleClick}
-          className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#161b22] to-[#0e1117] p-3 text-center"
+          className="flex h-full w-full cursor-pointer flex-col items-center justify-center gap-2 bg-gradient-to-br from-surface to-background p-3 text-center"
         >
-          <FileText className={`h-8 w-8 ${item.kind === "word" ? "text-[#8ab4f8]" : "text-[#f28b82]"}`} />
+          <FileText className={`h-8 w-8 ${item.kind === "word" ? "text-primary" : "text-danger-soft"}`} />
           <span className="font-mono text-[10.5px] text-muted-foreground">
             {documentLabel(item.kind)} · {formatFileSize(item.bytes)}
           </span>
@@ -335,10 +338,9 @@ function GalleryTile({
               <div className="my-1 h-px bg-white/[0.06]" />
               <DropdownMenuItem
                 variant="destructive"
-                onClick={() => {
-                  if (window.confirm("Delete this file? This can't be undone.")) {
-                    remove.mutate(item.id);
-                  }
+                onClick={async () => {
+                  const ok = await confirm({ title: "Delete this file?", description: "This can't be undone." });
+                  if (ok) remove.mutate(item.id);
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -358,11 +360,20 @@ function GalleryTile({
             onChange={(e) => setName(e.target.value)}
             onBlur={() => {
               setRenaming(false);
-              rename.mutate({ id: item.id, name });
+              // Escape sets this flag first, so cancelling never saves.
+              if (cancelRename.current) {
+                cancelRename.current = false;
+                setName(item.name ?? "");
+                return;
+              }
+              if (name.trim() && name !== item.name) rename.mutate({ id: item.id, name });
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") setRenaming(false);
+              if (e.key === "Escape") {
+                cancelRename.current = true;
+                e.currentTarget.blur();
+              }
             }}
             className="w-full rounded bg-white/10 px-1.5 py-1 text-[11.5px] text-white outline-none"
           />

@@ -14,6 +14,8 @@ import {
   type DocProjectSummary,
 } from "@/lib/actions/docs";
 import { unwrapAction } from "@/lib/query-utils";
+import { notifyError } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ProjectSpecForm, specDraftFrom } from "@/components/canvas/project-spec-form";
 import { settledSize } from "@/lib/canvas/widget-sizing";
 import { ProjectDocCardBody } from "@/components/canvas/project-doc-card-body";
@@ -97,10 +99,14 @@ function ProjectDocCard({
     initialData: initialSummary,
   });
 
+  const confirm = useConfirm();
   const deleteMutation = useMutation({
     mutationFn: () => unwrapAction(deleteDocProjectAction(docProjectId)),
     onSuccess: () => deleteWidget(id),
-    onError: (err) => console.error("Failed to delete doc project:", err),
+    onError: (err) => {
+      console.error("Failed to delete doc project:", err);
+      notifyError(err, "Couldn't delete the project.");
+    },
   });
 
   const updateMutation = useMutation({
@@ -117,9 +123,12 @@ function ProjectDocCard({
     onError: (err) => setEditError(err.message),
   });
 
-  function handleDeleteProject() {
-    if (!window.confirm("Delete this doc project? This can't be undone.")) return;
-    deleteMutation.mutate();
+  async function handleDeleteProject() {
+    const ok = await confirm({
+      title: "Delete this doc project?",
+      description: "All of its pages are deleted too. This can't be undone.",
+    });
+    if (ok) deleteMutation.mutate();
   }
 
   if (isLoading) {

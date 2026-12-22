@@ -22,6 +22,7 @@ import { LogCardContent } from "@/components/board/log-card";
 import { StatusColumn } from "@/components/board/status-column";
 import { STATUS_COLUMNS, STATUS_LABEL } from "@/lib/constants";
 import type { TaskStatus } from "@/lib/db";
+import { notifyError } from "@/lib/toast";
 import type { BoardColumn, EntryListItem } from "@/lib/worklog";
 
 interface EntryBoardProps {
@@ -96,7 +97,11 @@ export function EntryBoard({
       if (!res.ok) throw new Error(`Failed to move entry (${res.status})`);
     },
     onSuccess: () => onRefresh?.(),
-    onError: (err) => console.error("Failed to move log entry", err),
+    onError: (err) => {
+      console.error("Failed to move log entry", err);
+      notifyError(err, "Couldn't move the entry.");
+      onRefresh?.();
+    },
   });
 
   function handleDragEnd(event: DragEndEvent) {

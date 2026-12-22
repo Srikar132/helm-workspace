@@ -7,6 +7,7 @@ import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persist
 import { useState } from "react";
 import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "@/components/ui/toast";
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { toastManager } from "@/lib/toast";
 import { notificationKeys } from "@/lib/query-keys";
 
@@ -111,7 +112,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         shadow="0 1px 6px rgba(66,133,244,0.55), 0 0 12px rgba(66,133,244,0.35)"
         zIndex={1600}
       />
-      {children}
+      <ConfirmProvider>{children}</ConfirmProvider>
       <Toaster toastManager={toastManager} />
       {process.env.NODE_ENV === "development" && <ReactQueryDevtools initialIsOpen={false} />}
     </PersistQueryClientProvider>

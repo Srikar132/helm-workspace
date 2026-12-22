@@ -8,6 +8,7 @@ import { createWidgetAction, deleteWidgetAction, updateWidgetDataAction, updateW
 import { unwrapAction } from "@/lib/query-utils";
 import { toPlainJson } from "@/lib/utils";
 import type { WidgetLayoutItem } from "@/lib/db";
+import { notifyError } from "@/lib/toast";
 
 interface UseWidgetActionsArgs {
   ctx: WidgetNodeContext;
@@ -151,7 +152,10 @@ export function useWidgetActions({ ctx, setNodes, saveStatus }: UseWidgetActions
 
   const { mutate: deleteWidgetRow } = useMutation({
     mutationFn: (id: string) => unwrapAction(deleteWidgetAction(id)),
-    onError: (err) => console.error("Failed to delete widget:", err),
+    onError: (err) => {
+      console.error("Failed to delete widget:", err);
+      notifyError(err, "Couldn't delete the widget.");
+    },
   });
 
   const deleteWidget = useCallback(

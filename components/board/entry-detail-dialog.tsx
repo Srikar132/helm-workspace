@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { FileWarning, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { notifyError } from "@/lib/toast";
 import { formatFullDate, formatTime } from "@/lib/date";
 import { parseEntrySummary, type ParsedLogItem } from "@/lib/summary-parser";
 import type { EntryRow } from "@/lib/worklog";
@@ -59,14 +61,19 @@ export function EntryDetailDialog({ entryId, statusLabel, canWrite, onClose, onD
     enabled: !!entryId,
   });
 
+  const confirm = useConfirm();
   const deleteMutation = useMutation({
     mutationFn: () => deleteEntry(entryId!),
     onSuccess: () => onDeleted(entryId!),
-    onError: (err) => console.error("Failed to delete entry:", err),
+    onError: (err) => {
+      console.error("Failed to delete entry:", err);
+      notifyError(err, "Couldn't delete the entry.");
+    },
   });
 
-  function handleDelete() {
-    if (!window.confirm("Delete this entry? This can't be undone.")) return;
+  async function handleDelete() {
+    const ok = await confirm({ title: "Delete this entry?", description: "This can't be undone." });
+    if (!ok) return;
     deleteMutation.mutate();
   }
 
