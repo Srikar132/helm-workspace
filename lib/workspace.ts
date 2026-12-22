@@ -74,17 +74,3 @@ export async function rememberLastWorkspace(userId: string, organizationId: stri
     .set({ lastActiveOrganizationId: organizationId })
     .where(and(eq(user.id, userId), sql`${user.lastActiveOrganizationId} is distinct from ${organizationId}`));
 }
-
-/** Role lookup for server-to-server callers (MCP/API-key auth) that have no browser session. */
-export async function getMemberRole(
-  userId: string,
-  organizationId: string,
-): Promise<OrgRole | undefined> {
-  const [row] = await db
-    .select({ role: memberTable.role })
-    .from(memberTable)
-    .where(and(eq(memberTable.userId, userId), eq(memberTable.organizationId, organizationId)))
-    .limit(1);
-
-  return row?.role as OrgRole | undefined;
-}

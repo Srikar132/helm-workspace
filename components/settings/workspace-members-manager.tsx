@@ -19,6 +19,7 @@ import { accessLevelLabel } from "@/lib/emails/invitation";
 import { unwrapAction } from "@/lib/query-utils";
 import { workspaceMembersKey } from "@/lib/query-keys";
 import { toastManager } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 type WorkspaceMembersData = Awaited<ReturnType<typeof getWorkspaceMembersData>>;
@@ -58,6 +59,7 @@ export function WorkspaceMembersManager({
   viewerUserId,
 }: WorkspaceMembersManagerProps) {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const [members, setMembers] = useState(initialMembers);
   const [invitations, setInvitations] = useState(initialInvitations);
   const [email, setEmail] = useState("");
@@ -210,8 +212,13 @@ export function WorkspaceMembersManager({
                   variant="ghost"
                   size="icon-sm"
                   shape="pill"
-                  onClick={() => {
-                    if (window.confirm(`Remove ${m.user.name} from this workspace?`)) removeMember(m.id);
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: `Remove ${m.user.name}?`,
+                      description: "They lose access to this workspace immediately.",
+                      confirmLabel: "Remove",
+                    });
+                    if (ok) removeMember(m.id);
                   }}
                   disabled={pending}
                   title="Remove from workspace"

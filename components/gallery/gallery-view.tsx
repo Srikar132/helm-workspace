@@ -29,6 +29,8 @@ import {
   type GalleryRow,
 } from "@/lib/actions/galleries";
 import { unwrapAction } from "@/lib/query-utils";
+import { notifyError } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { GalleryGrid } from "@/components/gallery/gallery-grid";
 import { downloadItem } from "@/components/gallery/image-actions";
 import { UploadDropzone } from "@/components/gallery/upload-dropzone";
@@ -83,6 +85,7 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
   const [draggingImage, setDraggingImage] = useState<GalleryImageRow | null>(null);
 
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
 
   // Cached per (gallery, filter) — switching group tabs and back no longer
   // refetches a tab that's already been loaded this session. The "all"
@@ -139,7 +142,10 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
   const renameGalleryMutation = useMutation({
     mutationFn: (value: string) => unwrapAction(renameGalleryAction(gallery.id, value)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["galleryPreview", gallery.id] }),
-    onError: (err) => console.error("Failed to rename gallery:", err),
+    onError: (err) => {
+      console.error("Failed to rename gallery:", err);
+      notifyError(err, "Couldn't rename the gallery.");
+    },
   });
 
   const nameSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,7 +163,10 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
         setNewGroupName("");
       }
     },
-    onError: (err) => console.error("Failed to create group:", err),
+    onError: (err) => {
+      console.error("Failed to create group:", err);
+      notifyError(err, "Couldn't create the group.");
+    },
   });
 
   function handleAddGroup(e: React.FormEvent) {
@@ -169,7 +178,10 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
 
   const renameGroupMutation = useMutation({
     mutationFn: (input: { id: string; name: string }) => unwrapAction(renameGalleryGroup(input.id, gallery.id, input.name)),
-    onError: (err) => console.error("Failed to rename group:", err),
+    onError: (err) => {
+      console.error("Failed to rename group:", err);
+      notifyError(err, "Couldn't rename the group.");
+    },
   });
 
   function handleRenameGroup(id: string, newName: string) {
@@ -180,11 +192,19 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
   const deleteGroupMutation = useMutation({
     mutationFn: (id: string) => unwrapAction(deleteGalleryGroup(id, gallery.id)),
     onSuccess: invalidateGallery,
-    onError: (err) => console.error("Failed to delete group:", err),
+    onError: (err) => {
+      console.error("Failed to delete group:", err);
+      notifyError(err, "Couldn't delete the group.");
+    },
   });
 
-  function handleDeleteGroup(id: string, name: string) {
-    if (!window.confirm(`Delete "${name}"? Its files become ungrouped — nothing is deleted.`)) return;
+  async function handleDeleteGroup(id: string, name: string) {
+    const ok = await confirm({
+      title: `Delete "${name}"?`,
+      description: "Its files become ungrouped. Nothing is deleted.",
+      confirmLabel: "Delete group",
+    });
+    if (!ok) return;
     setGroups((prev) => prev.filter((g) => g.id !== id));
     if (filter === id) setFilter("all");
     deleteGroupMutation.mutate(id);
@@ -497,7 +517,7 @@ export function GalleryView({ slug, gallery, initialGroups, initialImagesPage, c
                 // eslint-disable-next-line @next/next/no-img-element -- arbitrary external Cloudinary domain
                 <img src={galleryThumbnailUrl(draggingImage)!} alt="" className="h-full w-full object-cover" />
               ) : (
-                <FileText className="h-7 w-7 text-[#8ab4f8]" />
+                <FileText className="h-7 w-7 text-primary" />
               )}
               {selectedIds.has(draggingImage.id) && selectedIds.size > 1 && (
                 <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">

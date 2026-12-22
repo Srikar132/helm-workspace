@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { copyImage, copyLink, downloadItem } from "@/components/gallery/image-actions";
 import { useGalleryImageMutations } from "@/components/gallery/use-gallery-image-mutations";
 import { useModalDialog } from "@/components/gallery/use-modal-dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ZoomableImage } from "@/components/gallery/zoomable-image";
 import type { GalleryGroupRow, GalleryImageRow } from "@/lib/actions/galleries";
 
@@ -28,6 +29,7 @@ function isEditable(target: EventTarget | null): boolean {
 export function Lightbox({ images, index, groups, canWrite, onClose, onIndexChange, onChanged }: LightboxProps) {
   const image = images[index];
   const { remove } = useGalleryImageMutations(onChanged);
+  const confirm = useConfirm();
   const reduceMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -49,8 +51,9 @@ export function Lightbox({ images, index, groups, canWrite, onClose, onIndexChan
 
   if (!image) return null;
 
-  function handleDelete() {
-    if (!window.confirm("Delete this photo? This can't be undone.")) return;
+  async function handleDelete() {
+    const ok = await confirm({ title: "Delete this photo?", description: "This can't be undone." });
+    if (!ok) return;
     remove.mutate(image.id, { onSuccess: onClose });
   }
 
@@ -148,6 +151,7 @@ function LightboxActionBar({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(image.name ?? "");
+  const cancelRename = useRef(false);
   const { rename, duplicate, move } = useGalleryImageMutations(onChanged);
 
   return (
@@ -161,11 +165,20 @@ function LightboxActionBar({
           onChange={(e) => setName(e.target.value)}
           onBlur={() => {
             setRenaming(false);
-            rename.mutate({ id: image.id, name });
+            // Escape sets this flag first, so cancelling never saves.
+            if (cancelRename.current) {
+              cancelRename.current = false;
+              setName(image.name ?? "");
+              return;
+            }
+            if (name.trim() && name !== image.name) rename.mutate({ id: image.id, name });
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setRenaming(false);
+            if (e.key === "Escape") {
+              cancelRename.current = true;
+              e.currentTarget.blur();
+            }
           }}
           className="w-48 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[12.5px] text-white outline-none"
         />

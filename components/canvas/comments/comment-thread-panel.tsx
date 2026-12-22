@@ -25,6 +25,7 @@ import { useMentionNames } from "@/lib/tiptap/use-mention-names";
 import { unwrapAction } from "@/lib/query-utils";
 import { timeAgo } from "@/lib/relative-time";
 import { toastManager } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 
 const PANEL_WIDTH = 360;
@@ -226,6 +227,7 @@ function ThreadView({
 }) {
   const api = useCanvasComments();
   const { slug, config, setResolved, deleteThread } = api;
+  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const key = commentThreadKey(threadId);
@@ -353,8 +355,13 @@ function ThreadView({
         {canDeleteThread && (
           <IconButton
             label="Delete thread"
-            onClick={() => {
-              if (window.confirm("Delete this whole thread for everyone?")) deleteThread(threadId);
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Delete this thread?",
+                description: "Every comment in it is deleted for everyone.",
+                confirmLabel: "Delete thread",
+              });
+              if (ok) deleteThread(threadId);
             }}
           >
             <Trash2 className="h-4 w-4" />
@@ -458,6 +465,7 @@ function CommentRow({
   onDelete: () => void;
   editor: ReactNode;
 }) {
+  const confirm = useConfirm();
   const own = comment.authorId === viewerUserId;
   const canEdit = own && !comment.deleted;
   const canDelete = (own || canModerate) && !comment.deleted;
@@ -490,8 +498,8 @@ function CommentRow({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
-                  onClick={() => {
-                    if (window.confirm("Delete your comment?")) onDelete();
+                  onClick={async () => {
+                    if (await confirm({ title: "Delete your comment?", confirmLabel: "Delete comment" })) onDelete();
                   }}
                 >
                   <Trash2 /> Delete
@@ -504,8 +512,13 @@ function CommentRow({
               type="button"
               aria-label={`Delete ${comment.authorName ?? "this"}'s comment`}
               title="Delete comment (workspace admin)"
-              onClick={() => {
-                if (window.confirm(`Delete ${comment.authorName ?? "this person"}'s comment for everyone?`)) onDelete();
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `Delete ${comment.authorName ?? "this person"}'s comment?`,
+                  description: "It is deleted for everyone.",
+                  confirmLabel: "Delete comment",
+                });
+                if (ok) onDelete();
               }}
               className={ROW_ACTION_CLASS}
             >

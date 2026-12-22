@@ -28,6 +28,8 @@ import {
   type DocProjectSummary,
 } from "@/lib/actions/docs";
 import { unwrapAction } from "@/lib/query-utils";
+import { notifyError } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toPlainJson } from "@/lib/utils";
 
 interface DocsProjectViewProps {
@@ -42,6 +44,7 @@ interface DocsProjectViewProps {
 }
 
 export function DocsProjectView({ slug, project, initialPages, canWrite, initialPageId }: DocsProjectViewProps) {
+  const confirm = useConfirm();
   const [pages, setPages] = useState<DocPageRow[]>(initialPages);
   // "Which page is in view" — driven by scroll position (IntersectionObserver
   // below), not by a click swapping content. All pages render at once, like
@@ -130,7 +133,10 @@ export function DocsProjectView({ slug, project, initialPages, canWrite, initial
       pendingScrollToId.current = res.id;
       setSidebarOpen(false);
     },
-    onError: (err) => console.error("Failed to add page:", err),
+    onError: (err) => {
+      console.error("Failed to add page:", err);
+      notifyError(err, "Couldn't add the page.");
+    },
   });
 
   const deletePageMutation = useMutation({
@@ -139,18 +145,31 @@ export function DocsProjectView({ slug, project, initialPages, canWrite, initial
       pageRefs.current.delete(id);
       setPages((prev) => prev.filter((p) => p.id !== id));
     },
-    onError: (err) => console.error("Failed to delete page:", err),
+    onError: (err) => {
+      console.error("Failed to delete page:", err);
+      notifyError(err, "Couldn't delete the page.");
+    },
   });
 
-  function handleDeletePage(id: string) {
+  async function handleDeletePage(id: string) {
     if (pages.length <= 1) return;
+    const title = pages.find((p) => p.id === id)?.title || "Untitled";
+    const ok = await confirm({
+      title: `Delete "${title}"?`,
+      description: "The page and its content are deleted. This can't be undone.",
+      confirmLabel: "Delete page",
+    });
+    if (!ok) return;
     deletePageMutation.mutate(id);
   }
 
   const savePageMutation = useMutation({
     mutationFn: (input: { pageId: string; patch: { title?: string; content?: Record<string, unknown> } }) =>
       unwrapAction(updateDocPage(input.pageId, input.patch)),
-    onError: (err) => console.error("Failed to save page:", err),
+    onError: (err) => {
+      console.error("Failed to save page:", err);
+      notifyError(err, "Couldn't save your changes. Try again.");
+    },
   });
 
   function handlePageContentChange(pageId: string, json: Record<string, unknown>) {
@@ -186,7 +205,10 @@ export function DocsProjectView({ slug, project, initialPages, canWrite, initial
   const shareToggleMutation = useMutation({
     mutationFn: (next: boolean) => unwrapAction(setDocProjectPublic(project.id, next)),
     onSuccess: (_res, next) => setIsPublic(next),
-    onError: (err) => console.error("Failed to update sharing:", err),
+    onError: (err) => {
+      console.error("Failed to update sharing:", err);
+      notifyError(err, "Couldn't update sharing.");
+    },
   });
 
   function handleShareToggle() {
@@ -194,7 +216,12 @@ export function DocsProjectView({ slug, project, initialPages, canWrite, initial
   }
 
   async function handleCopyShareLink() {
-    await navigator.clipboard.writeText(`${window.location.origin}/share/docs/${project.shareToken}`);
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/share/docs/${project.shareToken}`);
+    } catch {
+      notifyError(null, "Couldn't copy the link. Check your browser's clipboard permission.");
+      return;
+    }
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 1500);
   }

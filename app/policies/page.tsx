@@ -17,7 +17,7 @@ export default function PoliciesPage() {
       activeTab="policies"
       title="Privacy & Security Policies"
       subtitle="Discover how we safeguard your data, enforce privacy-first controls, and handle information."
-      lastUpdated="August 16, 2026"
+      lastUpdated="December 22, 2026"
     >
       <div className="space-y-10 text-sm leading-relaxed">
         {/* Section 1 */}
@@ -50,20 +50,11 @@ export default function PoliciesPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1b6ef3]/20 text-[#8ab4f8] text-xs font-bold">
               2
             </span>
-            MCP & AI Privacy Commitments
+            AI Privacy Commitment
           </h2>
-          <p className="text-muted-foreground mb-3">
-            Helm integrates with Model Context Protocol (MCP) servers allowing local or custom AI assistants to interface with your workspace:
-          </p>
           <ul className="list-disc pl-5 space-y-2 text-muted-foreground">
             <li>
               <strong className="text-white">No Public AI Training:</strong> We do NOT sell, rent, or use your private workspace logs or customer content to train public AI models.
-            </li>
-            <li>
-              <strong className="text-white">Scoped Access:</strong> MCP access tokens are encrypted and strictly isolated to the workspace scope defined by the workspace administrator.
-            </li>
-            <li>
-              <strong className="text-white">Local-First Choice:</strong> Developers and teams can run self-hosted MCP agents, giving you complete physical control over AI data flows.
             </li>
           </ul>
         </section>

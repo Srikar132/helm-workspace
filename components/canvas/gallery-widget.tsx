@@ -18,6 +18,8 @@ import {
   type GalleryPreview,
 } from "@/lib/actions/galleries";
 import { unwrapAction } from "@/lib/query-utils";
+import { notifyError } from "@/lib/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { galleryStackThumbnailUrl } from "@/lib/gallery-file";
 
 interface GalleryWidgetProps {
@@ -61,7 +63,7 @@ function DraftGalleryForm({ id, canWrite }: { id: string; canWrite: boolean }) {
       onSubmit={handleSubmit}
       // See project-doc/bookmark: the shell's chrome decides nodrag/nowheel, so
       // the form no longer pins its own card in place.
-      className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl bg-[#121316]/95 p-4 border border-white/[0.1] backdrop-blur-xl shadow-2xl"
+      className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl bg-float/95 p-4 border border-white/[0.1] backdrop-blur-xl shadow-2xl"
     >
       <div className="absolute -top-12 -left-12 h-32 w-32 rounded-full bg-blue-500/15 blur-2xl pointer-events-none" />
       <div className="absolute -bottom-12 -right-12 h-32 w-32 rounded-full bg-indigo-500/15 blur-2xl pointer-events-none" />
@@ -72,13 +74,13 @@ function DraftGalleryForm({ id, canWrite }: { id: string; canWrite: boolean }) {
             <Images className="h-4 w-4 text-white" />
           </div>
           <div>
-            <h3 className="text-[13px] font-semibold text-[#e8eaed]">New Gallery</h3>
-            <p className="text-[11px] text-[#9aa0a6]">Photos, PDFs and Word files</p>
+            <h3 className="text-ui font-semibold text-ink">New Gallery</h3>
+            <p className="text-2xs text-ink-muted">Photos, PDFs and Word files</p>
           </div>
         </div>
 
         {error && (
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#f28b82]/20 bg-[#f28b82]/10 px-3 py-2 text-[11.5px] text-[#f28b82]">
+          <div className="flex items-center gap-1.5 rounded-xl border border-danger-soft/20 bg-danger-soft/10 px-3 py-2 text-[11.5px] text-danger-soft">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
             <span>{error}</span>
           </div>
@@ -90,27 +92,26 @@ function DraftGalleryForm({ id, canWrite }: { id: string; canWrite: boolean }) {
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Workspace Snapshots"
           autoFocus
-          className="nodrag rounded-xl border-white/10 bg-white/[0.04] px-3 py-2 text-[12.5px] text-[#e8eaed] placeholder:text-[#5f6368] focus-visible:ring-1 focus-visible:ring-white/40 focus-visible:border-white/30"
+          className="nodrag rounded-xl border-white/10 bg-white/[0.04] px-3 py-2 text-[12.5px] text-ink placeholder:text-ink-subtle focus-visible:ring-1 focus-visible:ring-white/40 focus-visible:border-white/30"
         />
       </div>
 
       <div className="relative z-10 flex items-center justify-end gap-2 pt-2">
-        {canWrite && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => deleteWidget(id)}
-            className="text-widget-text-secondary hover:text-widget-text-primary"
-          >
-            Cancel
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!canWrite}
+          onClick={() => deleteWidget(id)}
+          className="text-widget-text-secondary hover:text-widget-text-primary"
+        >
+          Cancel
+        </Button>
         <Button
           type="submit"
           variant="default"
           size="sm"
-          disabled={createMutation.isPending}
+          disabled={createMutation.isPending || !canWrite}
           badgeIcon={<Plus className="h-3.5 w-3.5" />}
         >
           {createMutation.isPending ? "Creating…" : "Create Gallery"}
@@ -144,15 +145,22 @@ function GalleryCard({
     initialData: initialPreview,
   });
 
+  const confirm = useConfirm();
   const deleteMutation = useMutation({
     mutationFn: () => unwrapAction(deleteGalleryAction(galleryId)),
     onSuccess: () => deleteWidget(id),
-    onError: (err) => console.error("Failed to delete gallery:", err),
+    onError: (err) => {
+      console.error("Failed to delete gallery:", err);
+      notifyError(err, "Couldn't delete the gallery.");
+    },
   });
 
-  function handleDeleteGallery() {
-    if (!window.confirm("Delete this gallery and everything in it? This can't be undone.")) return;
-    deleteMutation.mutate();
+  async function handleDeleteGallery() {
+    const ok = await confirm({
+      title: "Delete this gallery?",
+      description: "Everything in it is deleted too. This can't be undone.",
+    });
+    if (ok) deleteMutation.mutate();
   }
 
   if (isLoading) {
@@ -168,9 +176,9 @@ function GalleryCard({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-center">
         <div className="flex aspect-square w-full items-center justify-center rounded-[20%] bg-widget-surface/60">
-          <AlertCircle className="h-5 w-5 text-[#f28b82] opacity-80" />
+          <AlertCircle className="h-5 w-5 text-danger-soft opacity-80" />
         </div>
-        <span className="text-[11px] text-[#f28b82]">Couldn&apos;t load</span>
+        <span className="text-2xs text-danger-soft">Couldn&apos;t load</span>
       </div>
     );
   }

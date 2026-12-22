@@ -34,6 +34,7 @@ import {
 } from "@/lib/actions/landmarks";
 import { LANDMARK_COLORS } from "@/lib/constants";
 import { unwrapAction } from "@/lib/query-utils";
+import { notifyError } from "@/lib/toast";
 
 interface LandmarkWidgetProps {
   id: string;
@@ -216,13 +217,19 @@ function LandmarkPin({
   const colorMutation = useMutation({
     mutationFn: (color: string) => unwrapAction(setLandmarkColorAction({ id: landmarkId, color })),
     onSuccess: applyUpdate,
-    onError: (err) => console.error("Failed to update colour:", err),
+    onError: (err) => {
+      console.error("Failed to update colour:", err);
+      notifyError(err, "Couldn't change the colour.");
+    },
   });
 
   const defaultMutation = useMutation({
     mutationFn: () => unwrapAction(setDefaultLandmarkAction({ id: landmarkId })),
     onSuccess: applyUpdate,
-    onError: (err) => console.error("Failed to set default:", err),
+    onError: (err) => {
+      console.error("Failed to set default:", err);
+      notifyError(err, "Couldn't set the default landmark.");
+    },
   });
 
   if (!landmark) return null;

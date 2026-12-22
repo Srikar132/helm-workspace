@@ -22,11 +22,8 @@ import { useToolbarDrag } from "@/components/canvas/hooks/use-toolbar-drag";
 import { useCanvasPaste } from "@/components/canvas/hooks/use-canvas-paste";
 import type { WidgetNodeContext } from "@/components/canvas/widget-registry";
 import type { WidgetLayoutItem } from "@/lib/db";
-import type { BoardColumn } from "@/lib/worklog";
 import type { DocProjectSummary } from "@/lib/actions/docs";
 import type { GalleryPreview } from "@/lib/actions/galleries";
-import type { GmailStatus } from "@/lib/actions/gmail";
-import type { GmailMessageSummary } from "@/lib/gmail";
 import { Landmark } from "@/lib/actions/landmarks";
 import {
   CanvasCommentsContext,
@@ -40,12 +37,9 @@ const nodeTypes = { widget: WidgetNode };
 interface CanvasShellProps {
   slug: string;
   initialLayout: WidgetLayoutItem[];
-  columns: BoardColumn[];
   canWrite: boolean;
   initialProjectSummaries: Record<string, DocProjectSummary>;
   initialGalleryPreviews: Record<string, GalleryPreview>;
-  initialGmailStatus: GmailStatus;
-  initialGmailMessages?: GmailMessageSummary[];
   initialLandmarks: Record<string, Landmark>;
   /** The workspace's HOME landmark — the canvas opens centered on it. */
   initialDefaultLandmark?: Landmark | null;
@@ -55,37 +49,22 @@ interface CanvasShellProps {
 function CanvasInner({
   slug,
   initialLayout,
-  columns,
   canWrite,
   initialProjectSummaries,
   initialGalleryPreviews,
-  initialGmailStatus,
-  initialGmailMessages,
   initialLandmarks,
   initialDefaultLandmark,
   comments,
 }: CanvasShellProps) {
   const ctx: WidgetNodeContext = useMemo(
     () => ({
-      columns,
       canWrite,
       slug,
       initialProjectSummaries,
       initialGalleryPreviews,
-          initialGmailStatus,
-      initialGmailMessages,
       initialLandmarks,
     }),
-    [
-      columns,
-      canWrite,
-      slug,
-      initialProjectSummaries,
-      initialGalleryPreviews,
-          initialGmailStatus,
-      initialGmailMessages,
-      initialLandmarks,
-    ],
+    [canWrite, slug, initialProjectSummaries, initialGalleryPreviews, initialLandmarks],
   );
 
   // One save-failure signal for every widget write — content, position and
@@ -148,7 +127,7 @@ function CanvasInner({
   // Consumed once, then dropped from the URL so a reload doesn't yank the view
   // back to it. Native replaceState, not router.replace: this route is
   // force-dynamic, and a router navigation would refetch the whole page
-  // payload (board, mail) just to drop a query param.
+  // payload just to drop a query param.
   const clearFocusParam = useCallback(() => {
     window.history.replaceState(null, "", pathname);
   }, [pathname]);
